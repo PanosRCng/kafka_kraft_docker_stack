@@ -1,0 +1,153 @@
+services:
+
+  controller:
+    image: apache/kafka:latest
+    hostname: ${HOSTNAME}
+    container_name: kafka_stack_controller
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+        compress: "true"
+    environment:
+      KAFKA_NODE_ID: ${CONTROLLER_NODE_ID}
+      KAFKA_PROCESS_ROLES: 'controller'
+      KAFKA_CONTROLLER_QUORUM_VOTERS: ${KAFKA_CONTROLLER_QUORUM_VOTERS}
+      KAFKA_CONTROLLER_QUORUM_ELECTION_TIMEOUT_MS: 15000
+      KAFKA_CONTROLLER_QUORUM_FETCH_TIMEOUT_MS: 30000
+      KAFKA_CONTROLLER_QUORUM_REQUEST_TIMEOUT_MS: 30000
+      KAFKA_INTER_BROKER_LISTENER_NAME: EXTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENERS: CONTROLLER://:${CONTROLLER_PORT}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: 'CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT'
+      KAFKA_DEFAULT_REPLICATION_FACTOR: ${KAFKA_DEFAULT_REPLICATION_FACTOR}
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: ${KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR}
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: ${KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR}
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: ${KAFKA_TRANSACTION_STATE_LOG_MIN_ISR}
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: ${KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS}
+      KAFKA_LOG_DIRS: ${KAFKA_LOG_DIRS}
+      CLUSTER_ID: ${CLUSTER_ID}
+    volumes:
+      - controller_data:/tmp/kafka-logs
+      - controller_logs:/opt/kafka/logs
+    networks:
+      - kafka_net
+    ports:
+      - ${CONTROLLER_PORT}:${CONTROLLER_PORT}
+
+  broker:
+    image: apache/kafka:latest
+    container_name: kafka_stack_broker
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+        compress: "true"
+    environment:
+      KAFKA_NODE_ID: ${BROKER_NODE_ID}
+      KAFKA_PROCESS_ROLES: 'broker'
+      KAFKA_CONTROLLER_QUORUM_VOTERS: ${KAFKA_CONTROLLER_QUORUM_VOTERS}
+      KAFKA_LISTENERS: EXTERNAL://:${BROKER_EXTERNAL_PORT}
+      KAFKA_ADVERTISED_LISTENERS: EXTERNAL://${HOSTNAME}:${BROKER_EXTERNAL_PORT}
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: EXTERNAL
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: 'CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT'
+      KAFKA_DEFAULT_REPLICATION_FACTOR: ${KAFKA_DEFAULT_REPLICATION_FACTOR}
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: ${KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR}
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: ${KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR}
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: ${KAFKA_TRANSACTION_STATE_LOG_MIN_ISR}
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: ${KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS}
+      KAFKA_MESSAGE_MAX_BYTES: ${KAFKA_MESSAGE_MAX_BYTES}
+#      KAFKA_LOG_RETENTION_HOURS: ${KAFKA_LOG_RETENTION_HOURS}
+      KAFKA_LOG_RETENTION_MS: ${KAFKA_LOG_RETENTION_MS}
+      KAFKA_HEAP_OPTS: ${KAFKA_HEAP_OPTS}
+      KAFKA_LOG_DIRS: ${KAFKA_LOG_DIRS}
+      CLUSTER_ID: ${CLUSTER_ID}
+      KAFKA_JMX_PORT: ${JMX_PORT}
+      KAFKA_JMX_HOSTNAME: ${HOSTNAME}
+    volumes:
+      - broker_data:${KAFKA_LOG_DIRS}
+      - broker_logs:/opt/kafka/logs
+    networks:
+      - kafka_net
+    ports:
+      - ${BROKER_EXTERNAL_PORT}:${BROKER_EXTERNAL_PORT}
+      - ${JMX_PORT}:${JMX_PORT}
+
+  kafbat-ui:
+    image: ghcr.io/kafbat/kafka-ui:latest
+    container_name: kafka_stack_kafbat_ui
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+        compress: "true"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: ${CLUSTER_NAME}
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: ${KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS}
+      KAFKA_CLUSTERS_0_METRICS_PORT: ${JMX_PORT}
+      DYNAMIC_CONFIG_ENABLED: 'true'
+    ports:
+      - ${KAFBAT_UI_PORT}:8080
+
+
+
+
+networks:
+
+  kafka_net:
+    name: kafka_stack_net
+    driver: bridge
+    attachable: true
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "true"
+      com.docker.network.bridge.enable_icc: "true"
+      com.docker.network.driver.mtu: "1500"
+    ipam:
+      driver: default
+      config:
+        - subnet: ${NETWORK_SUBNET}
+          gateway: ${NETWORK_GATEWAY}
+
+
+
+volumes:
+
+  controller_data:
+    name: kafka_stack_volume_controller_data
+    driver: local
+    driver_opts:
+      o: bind
+      type: none
+      device: ${CONTROLLER_DATA_VOLUME_PATH}
+
+  controller_logs:
+    name: kafka_stack_volume_controller_logs
+    driver: local
+    driver_opts:
+      o: bind
+      type: none
+      device: ${CONTROLLER_LOGS_VOLUME_PATH}
+
+
+  broker_data:
+    name: kafka_stack_volume_broker_data
+    driver: local
+    driver_opts:
+      o: bind
+      type: none
+      device: ${BROKER_DATA_VOLUME_PATH}
+
+  broker_logs:
+    name: kafka_stack_volume_broker_logs
+    driver: local
+    driver_opts:
+      o: bind
+      type: none
+      device: ${BROKER_LOGS_VOLUME_PATH}
